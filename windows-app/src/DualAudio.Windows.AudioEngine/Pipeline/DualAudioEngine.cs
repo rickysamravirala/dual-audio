@@ -41,9 +41,12 @@ public sealed class DualAudioEngine : IDisposable
 
     // Fan-out source queue receives canonical frames from capture; fan-out copies to per-endpoint queues.
     private LockFreeFloatRingBuffer? _captureQueue;
+    // Pulse injection queue (UI/timer producer -> fanout consumer). SPSC.
+    private LockFreeFloatRingBuffer? _pulseQueue;
 
     // Preallocated fan-out scratch (fanout thread only).
     private float[] _fanoutScratch = Array.Empty<float>();
+    private float[] _pulseScratch = Array.Empty<float>();
 
     // Capture timestamp (written by capture callback context / fanout read context via atomic ops).
     private long _lastCaptureQpcTicks;
@@ -61,6 +64,24 @@ public sealed class DualAudioEngine : IDisposable
 
     public (long qpcTicks, long sampleIndex) LastCaptureTimestamp()
         => (Interlocked.Read(ref _lastCaptureQpcTicks), Interlocked.Read(ref _lastCaptureSampleIndex));
+
+    /// <summary>
+    /// Injects canonical 48kHz stereo float32 frames into the engine (lifecycle/test wiring).
+    /// Used by Sync Test Pulse so injected clicks pass through per-endpoint delay/gain/resampling.
+    /// No-op if engine is not running.
+    /// </summary>
+    public void InjectCanonicalFrames(ReadOnlySpan<float> interleavedStereo48k)
+    {
+        var q = _pulseQueue;
+        if (q is null || _stop) return;
+        // Best-effort write; drop oldest on overflow to keep pulse audible.
+        int written = q.Write(interleavedStereo48k);
+        if (written < interleavedStereo48k.Length)
+        {
+            q.Drop(interleavedStereo48k.Length - written);
+            q.Write(interleavedStereo48k.Slice(written));
+        }
+    }
 
     private static void ValidateConfig(DualAudioEngineConfig config)
     {
@@ -85,9 +106,11 @@ public sealed class DualAudioEngine : IDisposable
             int queueSamples = queueFrames * channels;
 
             _captureQueue = new LockFreeFloatRingBuffer(queueSamples);
+            _pulseQueue = new LockFreeFloatRingBuffer(AudioMath.MsToFrames(2000, _canonical.SampleRate) * channels);
             _queueA = new LockFreeFloatRingBuffer(queueSamples);
             _queueB = new LockFreeFloatRingBuffer(queueSamples);
             _fanoutScratch = new float[AudioMath.MsToFrames(20, _canonical.SampleRate) * channels * 4];
+            _pulseScratch = new float[AudioMath.MsToFrames(20, _canonical.SampleRate) * channels * 4];
 
             _renderA = new WasapiRenderEndpoint(new RenderEndpointConfig
             {
@@ -176,50 +199,78 @@ public sealed class DualAudioEngine : IDisposable
     {
         using var mmcss = MmcssThreadRegistration.TryEnable("Pro Audio");
         var captureQueue = _captureQueue!;
+        var pulseQueue = _pulseQueue!;
         var queueA = _queueA!;
         var queueB = _queueB!;
         var scratch = _fanoutScratch;
+        var pulseScratch = _pulseScratch;
         var metricsA = _metrics.GetOrAdd(_config.RenderEndpointA.Id.Value);
         var metricsB = _metrics.GetOrAdd(_config.RenderEndpointB.Id.Value);
 
         while (!_stop)
         {
+            bool didWork = false;
+
             int available = captureQueue.AvailableToRead;
-            if (available <= 0)
+            if (available > 0)
+            {
+                didWork = true;
+                int toRead = Math.Min(available, scratch.Length);
+                toRead -= toRead % _canonical.Channels;
+                if (toRead > 0)
+                {
+                    int read = captureQueue.Read(scratch.AsSpan(0, toRead));
+                    read -= read % _canonical.Channels;
+                    if (read > 0)
+                    {
+                        var chunk = scratch.AsSpan(0, read);
+                        // Write to endpoint A queue (independent). On overflow, drop oldest to keep newest.
+                        int writtenA = queueA.Write(chunk);
+                        if (writtenA < read)
+                        {
+                            queueA.Drop(read - writtenA);
+                            queueA.Write(chunk.Slice(writtenA));
+                            Interlocked.Increment(ref metricsA.Overruns);
+                        }
+
+                        // Write to endpoint B queue (independent).
+                        int writtenB = queueB.Write(chunk);
+                        if (writtenB < read)
+                        {
+                            queueB.Drop(read - writtenB);
+                            queueB.Write(chunk.Slice(writtenB));
+                            Interlocked.Increment(ref metricsB.Overruns);
+                        }
+                    }
+                }
+            }
+
+            // Drain injected pulse frames (SPSC: UI/timer producer). Mix by writing into same per-endpoint queues.
+            int pulseAvailable = pulseQueue.AvailableToRead;
+            if (pulseAvailable > 0)
+            {
+                didWork = true;
+                int toRead = Math.Min(pulseAvailable, pulseScratch.Length);
+                toRead -= toRead % _canonical.Channels;
+                if (toRead > 0)
+                {
+                    int read = pulseQueue.Read(pulseScratch.AsSpan(0, toRead));
+                    read -= read % _canonical.Channels;
+                    if (read > 0)
+                    {
+                        var chunk = pulseScratch.AsSpan(0, read);
+                        int writtenA = queueA.Write(chunk);
+                        if (writtenA < read) { queueA.Drop(read - writtenA); queueA.Write(chunk.Slice(writtenA)); Interlocked.Increment(ref metricsA.Overruns); }
+                        int writtenB = queueB.Write(chunk);
+                        if (writtenB < read) { queueB.Drop(read - writtenB); queueB.Write(chunk.Slice(writtenB)); Interlocked.Increment(ref metricsB.Overruns); }
+                    }
+                }
+            }
+
+            if (!didWork)
             {
                 // Sleep briefly; capture is event-driven so this is low-rate.
                 Thread.Sleep(1);
-                continue;
-            }
-
-            int toRead = Math.Min(available, scratch.Length);
-            // Align to whole frames.
-            toRead -= toRead % _canonical.Channels;
-            if (toRead <= 0) continue;
-
-            int read = captureQueue.Read(scratch.AsSpan(0, toRead));
-            if (read <= 0) continue;
-            read -= read % _canonical.Channels;
-            if (read <= 0) continue;
-
-            var chunk = scratch.AsSpan(0, read);
-
-            // Write to endpoint A queue (independent). On overflow, drop oldest to keep newest.
-            int writtenA = queueA.Write(chunk);
-            if (writtenA < read)
-            {
-                queueA.Drop(read - writtenA);
-                queueA.Write(chunk.Slice(writtenA));
-                Interlocked.Increment(ref metricsA.Overruns);
-            }
-
-            // Write to endpoint B queue (independent).
-            int writtenB = queueB.Write(chunk);
-            if (writtenB < read)
-            {
-                queueB.Drop(read - writtenB);
-                queueB.Write(chunk.Slice(writtenB));
-                Interlocked.Increment(ref metricsB.Overruns);
             }
         }
     }
@@ -300,3 +351,8 @@ public sealed class DualAudioEngine : IDisposable
         Stop();
     }
 }
+
+
+
+
+

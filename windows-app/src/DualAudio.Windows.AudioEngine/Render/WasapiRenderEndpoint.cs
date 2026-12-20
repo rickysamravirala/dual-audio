@@ -35,7 +35,7 @@ public sealed class WasapiRenderEndpoint : IDisposable
     private readonly DriftPiController _driftController;
     private readonly EndpointClockTracker _clockTracker;
     private readonly EndpointGain _gain;
-    private readonly DelayLine _delayLine;
+    private DelayLine _delayLine; // swappable for lifecycle offset changes (RT reads volatile reference)
     private readonly IStreamingResampler _resampler;
     private readonly EngineMetrics _metrics;
     private readonly EndpointMetrics _endpointMetrics;
@@ -86,6 +86,12 @@ public sealed class WasapiRenderEndpoint : IDisposable
 
     public EndpointRef Endpoint => _config.Endpoint;
     public EndpointGain Gain => _gain;
+    public void SetDelayMs(int delayMs)
+    {
+        delayMs = Math.Clamp(delayMs, 0, 5000);
+        var newLine = new DelayLine(AudioMath.MsToFrames(delayMs, _canonical.SampleRate) * _canonical.Channels);
+        Volatile.Write(ref _delayLine, newLine);
+    }
     public long RenderedFrames => Interlocked.Read(ref _renderedFrames);
     public long Underruns => Interlocked.Read(ref _underruns);
     public long Overruns => Interlocked.Read(ref _overruns);
@@ -345,7 +351,7 @@ public sealed class WasapiRenderEndpoint : IDisposable
                 }
             }
 
-            _delayLine.ProcessInPlace(dest);
+            Volatile.Read(ref _delayLine).ProcessInPlace(dest);
             _gain.Apply(dest);
             renderClient.ReleaseBuffer(framesRequested, 0);
             Interlocked.Add(ref _renderedFrames, frames);
@@ -435,4 +441,5 @@ public sealed class WasapiRenderEndpoint : IDisposable
         _eventHandle = null;
     }
 }
+
 
