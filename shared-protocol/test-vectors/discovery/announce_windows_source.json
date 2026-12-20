@@ -1,0 +1,34 @@
+﻿{
+  "description": "Golden vector: Windows source announces companion-bridge service over LAN.",
+  "message": "dualaudio.protocol.v1.DiscoveryAnnounce",
+  "value": {
+    "version": { "major": 1, "minor": 2, "patch": 3 },
+    "service_instance": "DualAudio-PC._dualaudio._udp.local",
+    "host": "192.168.1.20",
+    "control_port": 59110,
+    "data_port": 59111,
+    "role": "DEVICE_ROLE_WINDOWS_SOURCE",
+    "device_id": "win-7f3c9a2b",
+    "device_name": "RICKYSAM-PC",
+    "capabilities": {
+      "version": { "major": 1, "minor": 2, "patch": 3 },
+      "feature_flags": 255,
+      "supported_codecs": ["AUDIO_CODEC_OPUS", "AUDIO_CODEC_PCM16", "AUDIO_CODEC_PCM_FLOAT32"],
+      "supported_sample_rates": [48000],
+      "supported_channel_counts": [1, 2],
+      "max_frame_samples": 2880,
+      "preferred_buffer_ms": 120,
+      "supports_latency_calibration": true
+    },
+    "pairing": {
+      "pairing_id": "pair-9d2e",
+      "device_name": "RICKYSAM-PC",
+      "device_model": "Windows 11",
+      "role": "DEVICE_ROLE_WINDOWS_SOURCE",
+      "qr_payload": "dualaudio://pair?v=1.2.3&host=192.168.1.20&cp=59110&pid=pair-9d2e&fp=SHA256:ABCD1234",
+      "key_fingerprint": "SHA256:ABCD1234EF567890ABCD1234EF567890ABCD1234EF567890ABCD1234EF56",
+      "expires_unix_ms": 1766275200000
+    },
+    "sent_unix_ms": 1766271600000
+  }
+}

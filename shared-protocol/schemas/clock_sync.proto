@@ -1,0 +1,47 @@
+﻿syntax = "proto3";
+
+package dualaudio.protocol.v1;
+
+option csharp_namespace = "DualAudio.Protocol.V1";
+option java_multiple_files = true;
+option java_package = "com.dualaudio.protocol.v1";
+
+import "discovery.proto";
+
+// Clock sync uses a lightweight ping/pong exchange over control (or dedicated UDP keepalive).
+// Times are in the sender's local monotonic/unix domain as specified by each field.
+message ClockSyncEnvelope {
+  ProtocolVersion version = 1;
+  string session_id = 2;
+  oneof payload {
+    ClockPing ping = 10;
+    ClockPong pong = 11;
+    ClockDriftSample drift_sample = 12;
+  }
+}
+
+message ClockPing {
+  uint32 seq = 1;
+  uint64 t1_sender_unix_ms = 2;    // sender send time
+  uint64 t1_sender_mono_us = 3;    // sender monotonic microseconds (preferred for math)
+}
+
+message ClockPong {
+  uint32 seq = 1;
+  uint64 t1_sender_unix_ms = 2;
+  uint64 t1_sender_mono_us = 3;
+  uint64 t2_receiver_unix_ms = 4;  // receiver receive time
+  uint64 t2_receiver_mono_us = 5;
+  uint64 t3_receiver_unix_ms = 6;  // receiver send time
+  uint64 t3_receiver_mono_us = 7;
+}
+
+message ClockDriftSample {
+  string stream_id = 1;
+  uint64 measured_at_unix_ms = 2;
+  double rtt_ms = 3;
+  double offset_ms = 4;            // estimated receiver_minus_sender offset
+  double drift_ppm = 5;            // positive means receiver clock runs faster
+  double jitter_buffer_ms = 6;
+  double suggested_playback_ratio = 7; // 1.0 = no correction
+}

@@ -1,0 +1,123 @@
+﻿syntax = "proto3";
+
+package dualaudio.protocol.v1;
+
+option csharp_namespace = "DualAudio.Protocol.V1";
+option java_multiple_files = true;
+option java_package = "com.dualaudio.protocol.v1";
+
+import "discovery.proto";
+
+// Control-plane envelope. Transport: TCP over TLS (LAN), one message per length-prefixed frame.
+message ControlEnvelope {
+  ProtocolVersion version = 1;
+  string session_id = 2;
+  uint64 sent_unix_ms = 3;
+  oneof payload {
+    PairingRequest pairing_request = 10;
+    PairingResponse pairing_response = 11;
+    CapabilityExchange capability_exchange = 12;
+    StartStream start_stream = 13;
+    StopStream stop_stream = 14;
+    LatencyCalibrationRequest latency_calibration_request = 15;
+    LatencyCalibrationResponse latency_calibration_response = 16;
+    Heartbeat heartbeat = 17;
+    StatsReport stats_report = 18;
+    ErrorNotice error_notice = 19;
+  }
+}
+
+message PairingRequest {
+  PairingInfo client = 1;
+  string pin_code = 2;             // optional 6-digit PIN fallback when QR is unavailable
+  string nonce = 3;
+}
+
+message PairingResponse {
+  bool accepted = 1;
+  string reason = 2;
+  PairingInfo server = 3;
+  string session_token = 4;        // short-lived token bound to TLS/key exchange
+}
+
+message CapabilityExchange {
+  CapabilitySet local = 1;
+  CapabilitySet remote_requested = 2; // optional constraints/preferences
+}
+
+message StreamParameters {
+  string stream_id = 1;
+  AudioCodec codec = 2;
+  uint32 sample_rate = 3;          // default 48000
+  uint32 channels = 4;             // default 2
+  uint32 frame_samples = 5;        // samples per channel per frame (e.g. 960 = 20ms @ 48k)
+  uint32 bitrate_bps = 6;          // Opus target bitrate
+  uint32 target_latency_ms = 7;    // receiver jitter target
+  uint32 max_latency_ms = 8;
+}
+
+message StartStream {
+  StreamParameters parameters = 1;
+  uint64 start_at_unix_ms = 2;     // optional scheduled start
+  bool enable_clock_sync = 3;
+}
+
+message StopStream {
+  string stream_id = 1;
+  StopReason reason = 2;
+}
+
+enum StopReason {
+  STOP_REASON_UNSPECIFIED = 0;
+  STOP_REASON_USER_STOP = 1;
+  STOP_REASON_DEVICE_CHANGED = 2;
+  STOP_REASON_ERROR = 3;
+  STOP_REASON_SESSION_TIMEOUT = 4;
+}
+
+message LatencyCalibrationRequest {
+  string stream_id = 1;
+  CalibrationMode mode = 2;
+  uint32 pulse_interval_ms = 3;
+  uint32 pulse_count = 4;
+}
+
+enum CalibrationMode {
+  CALIBRATION_MODE_UNSPECIFIED = 0;
+  CALIBRATION_MODE_MANUAL_CLAP = 1;
+  CALIBRATION_MODE_TONE_PULSE = 2;
+  CALIBRATION_MODE_NETWORK_RTT = 3;
+}
+
+message LatencyCalibrationResponse {
+  string stream_id = 1;
+  bool accepted = 2;
+  string reason = 3;
+  int32 suggested_offset_ms = 4;   // positive delays receiver/local endpoint
+  uint32 measured_rtt_ms = 5;
+}
+
+message Heartbeat {
+  uint64 sender_unix_ms = 1;
+  uint32 seq = 2;
+}
+
+message StatsReport {
+  string stream_id = 1;
+  uint64 sender_unix_ms = 2;
+  uint64 packets_sent = 3;
+  uint64 packets_received = 4;
+  uint64 packets_lost = 5;
+  double jitter_ms = 6;
+  double buffer_depth_ms = 7;
+  double clock_offset_ms = 8;
+  double drift_ppm = 9;
+  double render_underruns = 10;
+  double render_overruns = 11;
+}
+
+message ErrorNotice {
+  string code = 1;
+  string message = 2;
+  bool fatal = 3;
+}

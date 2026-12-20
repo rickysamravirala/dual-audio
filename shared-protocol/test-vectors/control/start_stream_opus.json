@@ -1,0 +1,23 @@
+﻿{
+  "description": "Golden vector: StartStream control envelope requesting Opus 48kHz stereo 20ms.",
+  "message": "dualaudio.protocol.v1.ControlEnvelope",
+  "value": {
+    "version": { "major": 1, "minor": 2, "patch": 3 },
+    "session_id": "sess-20260417-0001",
+    "sent_unix_ms": 1766271605123,
+    "start_stream": {
+      "parameters": {
+        "stream_id": "stream-main-01",
+        "codec": "AUDIO_CODEC_OPUS",
+        "sample_rate": 48000,
+        "channels": 2,
+        "frame_samples": 960,
+        "bitrate_bps": 96000,
+        "target_latency_ms": 120,
+        "max_latency_ms": 240
+      },
+      "start_at_unix_ms": 0,
+      "enable_clock_sync": true
+    }
+  }
+}

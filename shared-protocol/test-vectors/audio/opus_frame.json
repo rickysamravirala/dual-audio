@@ -1,0 +1,24 @@
+﻿{
+  "description": "Golden vector: one Opus audio datagram frame (20ms @ 48kHz stereo). Payload bytes are a sample placeholder, not decodable Opus.",
+  "message": "dualaudio.protocol.v1.AudioPacket",
+  "value": {
+    "header": {
+      "version": { "major": 1, "minor": 2, "patch": 3 },
+      "stream_id": "stream-main-01",
+      "sequence": 1024,
+      "sender_timestamp_us": 20000000,
+      "sample_rate": 48000,
+      "channels": 2,
+      "frame_samples": 960,
+      "codec": "AUDIO_CODEC_OPUS",
+      "payload_format": "AUDIO_PAYLOAD_FORMAT_OPUS_PACKET",
+      "payload_bytes": 120,
+      "flags": 0
+    },
+    "payload_base64": "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA="
+  },
+  "notes": [
+    "payload_base64 is illustrative; real Opus payload_bytes would be 120 and payload would be Opus-encoded frame bytes.",
+    "sequence increments by 1 per frame; sender_timestamp_us increments by 20000 for 20ms @ 48kHz."
+  ]
+}

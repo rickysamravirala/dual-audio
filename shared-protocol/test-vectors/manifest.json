@@ -1,0 +1,30 @@
+﻿{
+  "version": "1.2.3",
+  "package": "dualaudio.protocol.v1",
+  "vectors": [
+    {
+      "name": "discovery_announce_windows_source",
+      "schema": "discovery.proto",
+      "message": "DiscoveryAnnounce",
+      "file": "test-vectors/discovery/announce_windows_source.json"
+    },
+    {
+      "name": "control_start_stream_opus",
+      "schema": "control.proto",
+      "message": "ControlEnvelope",
+      "file": "test-vectors/control/start_stream_opus.json"
+    },
+    {
+      "name": "clock_sync_ping_pong",
+      "schema": "clock_sync.proto",
+      "message": "ClockSyncEnvelope",
+      "file": "test-vectors/clock_sync/ping_pong.json"
+    },
+    {
+      "name": "audio_packet_opus_frame",
+      "schema": "audio.proto",
+      "message": "AudioPacket",
+      "file": "test-vectors/audio/opus_frame.json"
+    }
+  ]
+}

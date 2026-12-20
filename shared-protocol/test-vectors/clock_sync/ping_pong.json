@@ -1,0 +1,31 @@
+﻿{
+  "description": "Golden vector: clock sync ping and pong. RTT=(t4-t1)-((t3-t2)) example fields; t4 is receiver-side on sender.",
+  "ping": {
+    "message": "dualaudio.protocol.v1.ClockSyncEnvelope",
+    "value": {
+      "version": { "major": 1, "minor": 2, "patch": 3 },
+      "session_id": "sess-20260417-0001",
+      "ping": {
+        "seq": 42,
+        "t1_sender_unix_ms": 1766271606000,
+        "t1_sender_mono_us": 10000000
+      }
+    }
+  },
+  "pong": {
+    "message": "dualaudio.protocol.v1.ClockSyncEnvelope",
+    "value": {
+      "version": { "major": 1, "minor": 2, "patch": 3 },
+      "session_id": "sess-20260417-0001",
+      "pong": {
+        "seq": 42,
+        "t1_sender_unix_ms": 1766271606000,
+        "t1_sender_mono_us": 10000000,
+        "t2_receiver_unix_ms": 1766271606004,
+        "t2_receiver_mono_us": 5004000,
+        "t3_receiver_unix_ms": 1766271606005,
+        "t3_receiver_mono_us": 5005000
+      }
+    }
+  }
+}
