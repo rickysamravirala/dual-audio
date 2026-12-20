@@ -1,4 +1,5 @@
-﻿using DualAudio.Windows.AudioEngine.Diagnostics;
+﻿using DualAudio.Windows.AudioEngine.Buffers;
+using DualAudio.Windows.AudioEngine.Diagnostics;
 using DualAudio.Windows.AudioEngine.Pipeline;
 using DualAudio.Windows.Core;
 using DualAudio.Windows.DeviceManager;
@@ -101,6 +102,14 @@ public sealed class AudioEngineService : IDisposable
         lock (_gate)
         {
             _engine?.InjectCanonicalFrames(interleavedStereo48k);
+        }
+    }
+
+    public void SetBridgeSink(LockFreeFloatRingBuffer? sink)
+    {
+        lock (_gate)
+        {
+            _engine?.SetBridgeSink(sink);
         }
     }
 

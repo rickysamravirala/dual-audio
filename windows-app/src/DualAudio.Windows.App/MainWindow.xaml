@@ -14,6 +14,7 @@
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
@@ -137,6 +138,23 @@
             </StackPanel>
         </Border>
 
-        <TextBlock Grid.Row="5" Text="{x:Bind ViewModel.FooterHint, Mode=OneWay}" Opacity="0.7" TextWrapping="Wrap" VerticalAlignment="Bottom"/>
+        <!-- LAN Bridge (Android Receiver) -->
+        <Border Grid.Row="5" Padding="14" CornerRadius="8" BorderBrush="#33000000" BorderThickness="1">
+            <StackPanel Spacing="8">
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                    <ToggleButton Content="LAN Bridge (Android Receiver)" IsChecked="{x:Bind ViewModel.LanBridgeEnabled, Mode=TwoWay}"/>
+                    <TextBlock Text="{x:Bind ViewModel.LanBridgeStatus, Mode=OneWay}" VerticalAlignment="Center" Opacity="0.85"/>
+                </StackPanel>
+                <ComboBox ItemsSource="{x:Bind ViewModel.LanBridgeCodecs}" SelectedItem="{x:Bind ViewModel.LanBridgeCodec, Mode=TwoWay}" DisplayMemberPath="DisplayLabel" PlaceholderText="Codec"/>
+                <TextBlock Text="Paired device:" Opacity="0.8"/>
+                <TextBlock Text="{x:Bind ViewModel.LanBridgeHost, Mode=OneWay}" Opacity="0.8"/>
+                <TextBlock Text="Packets sent:" Opacity="0.8"/>
+                <TextBlock Text="{x:Bind ViewModel.LanBridgePacketsSent, Mode=OneWay}" Opacity="0.8"/>
+                <TextBlock Text=" | Lost:" Opacity="0.8"/>
+                <TextBlock Text="{x:Bind ViewModel.LanBridgePacketsLost, Mode=OneWay}" Opacity="0.8"/>
+            </StackPanel>
+        </Border>
+
+        <TextBlock Grid.Row="6" Text="{x:Bind ViewModel.FooterHint, Mode=OneWay}" Opacity="0.7" TextWrapping="Wrap" VerticalAlignment="Bottom"/>
     </Grid>
 </Window>

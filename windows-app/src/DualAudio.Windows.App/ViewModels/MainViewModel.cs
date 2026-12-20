@@ -4,7 +4,10 @@ using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using DualAudio.Protocol.V1;
 using DualAudio.Windows.App.Services;
+using DualAudio.Windows.AudioEngine.Buffers;
+using DualAudio.Windows.AudioEngine.Dsp;
 using DualAudio.Windows.DeviceManager;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml.Media;
@@ -28,6 +31,13 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public EndpointTelemetryViewModel TelemetryA { get; } = new();
     public EndpointTelemetryViewModel TelemetryB { get; } = new();
 
+    public ObservableCollection<CodecOption> LanBridgeCodecs { get; } = new()
+    {
+        new CodecOption(AudioCodec.AUDIO_CODEC_OPUS),
+        new CodecOption(AudioCodec.AUDIO_CODEC_PCM16),
+        new CodecOption(AudioCodec.AUDIO_CODEC_PCM_FLOAT32),
+    };
+
     [ObservableProperty] private AudioEndpointInfo? _selectedCaptureDevice;
     [ObservableProperty] private AudioEndpointInfo? _selectedOutputA;
     [ObservableProperty] private AudioEndpointInfo? _selectedOutputB;
@@ -38,6 +48,15 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty] private bool _mutedB;
     [ObservableProperty] private double _offsetA;
     [ObservableProperty] private double _offsetB;
+
+    [ObservableProperty] private bool _lanBridgeEnabled;
+    [ObservableProperty] private string _lanBridgeHost = "Android";
+    [ObservableProperty] private int _lanBridgeDataPort = 59111;
+    [ObservableProperty] private int _lanBridgeControlPort = 59110;
+    [ObservableProperty] private CodecOption? _lanBridgeCodec;
+    [ObservableProperty] private string _lanBridgeStatus = "LAN bridge off";
+    [ObservableProperty] private int _lanBridgePacketsSent;
+    [ObservableProperty] private int _lanBridgePacketsLost;
 
     [ObservableProperty] private string _statusText = "Stopped";
     [ObservableProperty] private SolidColorBrush _statusColor = new(Microsoft.UI.Colors.Gray);
@@ -137,6 +156,25 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     [RelayCommand]
     public void ToggleSyncPulse() => _syncPulse.Toggle();
+
+    [RelayCommand]
+    public void ToggleLanBridge()
+    {
+        LanBridgeEnabled = !LanBridgeEnabled;
+        if (LanBridgeEnabled)
+        {
+            // Create a bridge ring buffer sized for ~10 seconds of 48k stereo.
+            int capacitySamples = AudioMath.MsToFrames(10000, 48000) * 2;
+            var bridgeSource = new LockFreeFloatRingBuffer(capacitySamples);
+            _engine.SetBridgeSink(bridgeSource);
+            LanBridgeStatus = $"LAN bridge on (host {LanBridgeHost}, data port {LanBridgeDataPort})";
+        }
+        else
+        {
+            _engine.SetBridgeSink(null);
+            LanBridgeStatus = "LAN bridge off";
+        }
+    }
 
     private void Devices_DevicesChanged(object? sender, EventArgs e)
     {
@@ -415,5 +453,17 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _syncPulse.Dispose();
         _engine.Dispose();
         _devices.Dispose();
+    }
+}
+
+public sealed class CodecOption
+{
+    public AudioCodec Value { get; }
+    public string DisplayLabel { get; }
+
+    public CodecOption(AudioCodec value)
+    {
+        Value = value;
+        DisplayLabel = value.ToString();
     }
 }

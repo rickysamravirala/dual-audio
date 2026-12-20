@@ -25,5 +25,6 @@
     <ProjectReference Include="..\DualAudio.Windows.Core\DualAudio.Windows.Core.csproj" />
     <ProjectReference Include="..\DualAudio.Windows.AudioEngine\DualAudio.Windows.AudioEngine.csproj" />
     <ProjectReference Include="..\DualAudio.Windows.DeviceManager\DualAudio.Windows.DeviceManager.csproj" />
+    <ProjectReference Include="..\DualAudio.Windows.Streaming\DualAudio.Windows.Streaming.csproj" />
   </ItemGroup>
 </Project>

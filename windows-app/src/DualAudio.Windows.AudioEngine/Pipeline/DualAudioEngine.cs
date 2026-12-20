@@ -44,6 +44,9 @@ public sealed class DualAudioEngine : IDisposable
     // Pulse injection queue (UI/timer producer -> fanout consumer). SPSC.
     private LockFreeFloatRingBuffer? _pulseQueue;
 
+    // Bridge sink (LAN bridge) - optional ring buffer fed by the fanout loop.
+    private volatile LockFreeFloatRingBuffer? _bridgeSink;
+
     // Preallocated fan-out scratch (fanout thread only).
     private float[] _fanoutScratch = Array.Empty<float>();
     private float[] _pulseScratch = Array.Empty<float>();
@@ -81,6 +84,16 @@ public sealed class DualAudioEngine : IDisposable
             q.Drop(interleavedStereo48k.Length - written);
             q.Write(interleavedStereo48k.Slice(written));
         }
+    }
+
+    /// <summary>
+    /// Sets a bridge sink ring buffer. Canonical frames are copied to it in addition
+    /// to the per-endpoint queues. Used by the LAN bridge (Windows -> Android receiver)
+    /// without altering the core WASAPI/PI-drift DSP math.
+    /// </summary>
+    public void SetBridgeSink(LockFreeFloatRingBuffer? sink)
+    {
+        _bridgeSink = sink;
     }
 
     private static void ValidateConfig(DualAudioEngineConfig config)
@@ -240,6 +253,18 @@ public sealed class DualAudioEngine : IDisposable
                             queueB.Drop(read - writtenB);
                             queueB.Write(chunk.Slice(writtenB));
                             Interlocked.Increment(ref metricsB.Overruns);
+                        }
+
+                        // Also copy to the bridge sink (LAN bridge) if set.
+                        var bridgeSink = _bridgeSink;
+                        if (bridgeSink is not null)
+                        {
+                            int bridgeWritten = bridgeSink.Write(chunk);
+                            if (bridgeWritten < read)
+                            {
+                                bridgeSink.Drop(read - bridgeWritten);
+                                bridgeSink.Write(chunk.Slice(bridgeWritten));
+                            }
                         }
                     }
                 }
